@@ -1,0 +1,164 @@
+// Prisma Schema for Pathology Management System
+// generator and datasource
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Enums ─────────────────────────────────────────────────────────────────
+
+enum Role {
+  ADMIN
+  TECHNICIAN
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum ResultStatus {
+  NORMAL
+  HIGH
+  LOW
+}
+
+enum ReportStatus {
+  PENDING
+  COMPLETED
+}
+
+// ─── Models ────────────────────────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  password     String
+  role         Role     @default(TECHNICIAN)
+  isActive     Boolean  @default(true)
+  refreshToken String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("users")
+}
+
+model Doctor {
+  id             String   @id @default(uuid())
+  name           String
+  specialization String
+  phone          String
+  email          String?  @unique
+  address        String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  reports Report[]
+
+  @@map("doctors")
+}
+
+model Test {
+  id               String   @id @default(uuid())
+  name             String   @unique
+  unit             String
+  normalRangeMin   Float
+  normalRangeMax   Float
+  price            Float
+  description      String?
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  packageTests PackageTest[]
+  reportItems  ReportItem[]
+
+  @@map("tests")
+}
+
+model Package {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  basePrice   Float
+  // Percentage discount: 0-100
+  discount    Float    @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  packageTests PackageTest[]
+  reports      Report[]
+
+  @@map("packages")
+}
+
+model PackageTest {
+  id        String  @id @default(uuid())
+  packageId String
+  testId    String
+
+  package Package @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  test    Test    @relation(fields: [testId], references: [id], onDelete: Cascade)
+
+  @@unique([packageId, testId])
+  @@map("package_tests")
+}
+
+model Patient {
+  id        String   @id @default(uuid())
+  name      String
+  age       Int
+  gender    Gender
+  phone     String
+  email     String?
+  address   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  reports Report[]
+
+  @@map("patients")
+}
+
+model Report {
+  id         String       @id @default(uuid())
+  patientId  String
+  doctorId   String
+  packageId  String?
+  barcode    String       @unique
+  status     ReportStatus @default(PENDING)
+  notes      String?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  patient     Patient      @relation(fields: [patientId], references: [id])
+  doctor      Doctor       @relation(fields: [doctorId], references: [id])
+  package     Package?     @relation(fields: [packageId], references: [id])
+  reportItems ReportItem[]
+
+  @@map("reports")
+}
+
+model ReportItem {
+  id       String       @id @default(uuid())
+  reportId String
+  testId   String
+  result   Float?
+  status   ResultStatus?
+  unit     String?
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  test   Test   @relation(fields: [testId], references: [id])
+
+  @@unique([reportId, testId])
+  @@map("report_items")
+}
